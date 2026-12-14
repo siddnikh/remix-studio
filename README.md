@@ -1,36 +1,50 @@
 # remix-studio
 
-**A self-hosted alternative to Higgsfield Katana and Higgsfield Genjutsu.** Two skills and a command-line tool let your own coding agent (Claude Code, Codex, Cursor and others) make video edits on your machine. The only thing you rent is the model that generates new footage, through [Sume](https://www.sume.com) at its per-second prices.
+**Self-hosted alternative to Higgsfield Katana and Genjutsu: video remix and subject-swap skills for your own coding agent.**
+
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB) ![version 0.2.0](https://img.shields.io/badge/version-0.2.0-informational) ![status: early](https://img.shields.io/badge/status-early-orange)
+
+Your agent (Claude Code, Codex and others) plans, measures, renders and scores the edit on your machine. The only thing you rent is the model that generates new footage, through [Sume](https://www.sume.com) at its per-second prices, under a hard spend cap.
+
+![Reference, Katana and our edit, sampled across 8 seconds](docs/results/remix-vs-katana.png)
+
+*Top to bottom: the reference clip, Katana's edit, and the `remix` skill's edit, from the same subject and brief. Side-by-side video: [docs/results/comparison.mp4](docs/results/comparison.mp4).*
 
 | Skill | Alternative to | What it does |
 |---|---|---|
 | `remix` | Katana | Makes a finished edit in the visual language of a reference video: cut rhythm, camera moves, type and music |
 | `subject-swap` | Genjutsu | Puts your character into an existing clip and keeps its shots, camera and timing |
 
-**How close is it?** In our side-by-side tests, `remix` was competitive with Katana, and `subject-swap` didn't yet match Genjutsu's picture quality. Those clips were generated through Higgsfield's models, and no clip has run through Sume yet. See [Results](#results) for the evidence.
+## Quickstart
+
+You need Python 3.11 or newer and ffmpeg (`brew install ffmpeg`).
+
+```bash
+git clone https://github.com/siddnikh/remix-studio.git && cd remix-studio
+./install.sh                # creates .venv, adds the remix-studio command, links both skills into your agents
+remix-studio doctor         # shows what's ready; add a Sume key (below) to generate new footage
+```
+
+If `remix-studio` isn't found, add `~/.local/bin` to your `PATH`, or run `.venv/bin/remix-studio`.
+
+Then ask your agent in plain words: "remix this edit with my character" or "put this fox into this clip".
+
+**Status: early.** In our side-by-side tests, `remix` was competitive with Katana, and `subject-swap` didn't yet match Genjutsu's picture quality. Those clips were generated through Higgsfield's models; no real job has run through Sume yet. See [Results](#results).
 
 This project isn't affiliated with Higgsfield or Sume.
 
 ## Why use it
 
 - **Your agent, your files.** The logic is plain skills and Python that you can read and change, and every plan and render stays on your disk.
-- **Pay per job.** There's no subscription or credit bundle. On Sume, a 4 s subject swap at 480p prices at about $0.49, and it's checked before anything is spent.
+- **Pay per job.** There's no subscription or credit bundle. On Sume, a 4 s subject swap at 480p prices at about $0.49 (live estimate, 2026-11-05), and it's checked before anything is spent.
 - **Hard spend caps.** Every paid call is held against a cap first. A re-run follows the job it already paid for, and a submit with no clear answer is never blindly resent.
 - **Local editing.** Measuring, rendering, type, music, sound and scoring run on your machine at no cost per run. Your agent's own usage is still billed by its provider.
 - **Not locked to one vendor.** Sume is the default, and any other HTTP API can be added through a config file.
+- **Bundled CC0 music and sound effects and OFL fonts**, so a first edit needs no asset hunting.
 
-## Install
+## Install in detail
 
-You need Python 3.11 or newer and ffmpeg (`brew install ffmpeg`).
-
-```bash
-git clone https://github.com/siddnikh/remix-studio.git
-cd remix-studio
-./install.sh --dry-run   # shows what would change
-./install.sh
-```
-
-The installer is safe to re-run. It creates `.venv` in this folder, adds the `remix-studio` command to `~/.local/bin`, and links both skills into every agent it finds. It only adds symlinks, and it won't touch anything already using those names. Because they are symlinks, a `git pull` updates every agent at once.
+`./install.sh --dry-run` shows what would change. The installer is safe to re-run. It creates `.venv` in this folder, adds the `remix-studio` command to `~/.local/bin`, and links both skills into every agent it finds. It only adds symlinks, and it won't touch anything already using those names. Because they are symlinks, a `git pull` updates every agent at once.
 
 | Agent | Skills folder | Checked on 2026-11-05 |
 |---|---|---|
@@ -69,7 +83,7 @@ To use another provider, see [docs/services.md](docs/services.md). [Treg](https:
 
 ## Use
 
-Ask in plain words, such as "remix this edit with my character" or "put this fox into this clip". You can also call a skill directly: `/remix` or `/subject-swap` in Claude Code, `$remix` or `$subject-swap` in Codex.
+Ask in plain words, or call a skill directly: `/remix` or `/subject-swap` in Claude Code, `$remix` or `$subject-swap` in Codex.
 
 ```bash
 remix-studio doctor              # what's ready on this machine
@@ -81,7 +95,22 @@ remix-studio swap     --help     # the subject-swap pipeline
 remix-studio score    --help     # compare an output with its source or reference
 ```
 
-### What has been run so far
+## How it works
+
+1. **Measure.** `analyze` decodes the reference with ffmpeg and measures cuts, flashes, shakes, camera moves and beats, and writes contact sheets for the agent to look at.
+2. **Plan.** The agent writes a generation plan and an edit decision list (EDL), following the craft notes in the skill.
+3. **Generate under a cap.** `gen` and `swap` price each line with the provider's free estimate, hold it against the spend ledger, then submit, poll and download. A re-run resumes the paid job instead of paying twice.
+4. **Render.** `edl render` assembles shots, grade, flashes, type and audio with ffmpeg. On macOS 14 or later, type can sit behind the subject using a mask from Apple's Vision framework.
+5. **Score.** `score` and `edl check` compare the output with its source or reference and look for black, frozen or repeated frames and audio faults.
+
+## Privacy and data
+
+- Measuring, planning, rendering and scoring run locally and send nothing.
+- Generation sends your prompt and reference images or clips to the provider you choose (Sume by default). Uploaded local files get a URL that anyone with the link can open, so a plan needs `hosting_consent: true` for each file.
+- Keys live in the environment or `~/.config/remix-studio/env` and never reach a plan, state file, ledger or log.
+- Use footage and likenesses you have the right to use.
+
+## What has been run so far
 
 The first clip through Sume is a real test, so run one canary and look at it before spending more.
 
@@ -108,7 +137,7 @@ These tests ran on 2026-11-05 at 480p, on short clips with no speech or lip sync
 
 Same reference (the first 8 s of a selfie-style clip), same subject and brief, and a 30-credit cap. The rows are the reference, Katana and ours.
 
-![Reference, Katana and our edit, sampled across 8 seconds](docs/results/remix-vs-katana.png)
+The frame strip at the top of this page is this test.
 
 | | Katana | `remix` |
 |---|---:|---:|
@@ -187,8 +216,12 @@ tests/                 no test spends money
 
 The suite takes about 3 minutes. Tests that need the original evaluation clips run only when `REMIX_STUDIO_EVAL_CLIPS` points at them.
 
-## Final notes
+## Contributing
 
-Bundled music, sound effects and fonts have their own licences, listed in [skills/remix/assets/LICENSES.md](skills/remix/assets/LICENSES.md).
+Issues and pull requests are welcome, including non-code help: trying the skills in an agent not yet confirmed in the table above, running a first real Sume job and reporting what happened, or improving the docs. Read [AGENTS.md](AGENTS.md) first: every paid call must go through the spend ledger, and no test may reach a paid API.
 
-Use footage and likenesses you have the right to use.
+## License
+
+The repository has no license file yet. Bundled music, sound effects and fonts have their own licences, listed in [skills/remix/assets/LICENSES.md](skills/remix/assets/LICENSES.md).
+
+If remix-studio saved you a subscription, a star helps others find it.
