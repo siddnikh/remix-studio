@@ -222,6 +222,6 @@ Issues and pull requests are welcome, including non-code help: trying the skills
 
 ## License
 
-The repository has no license file yet. Bundled music, sound effects and fonts have their own licences, listed in [skills/remix/assets/LICENSES.md](skills/remix/assets/LICENSES.md).
+The code is MIT licensed. See [LICENSE](LICENSE). Bundled music, sound effects and fonts keep their own licences, listed in [skills/remix/assets/LICENSES.md](skills/remix/assets/LICENSES.md).
 
 If remix-studio saved you a subscription, a star helps others find it.
